@@ -193,11 +193,13 @@
                                                                     class="bx bx-check-circle align-middle me-2"></i>
                                                                 Process
                                                                 PO</a></li>
+                                                        @endif
+                                                        @if (in_array($item->status, ['new', 'open']))
                                                         <li><a class="dropdown-item text-danger"
                                                                 href="javascript:void(0);"
                                                                 onclick="cancelPO('{{ $item->number }}')"><i
                                                                     class="bx bx-x-circle align-middle me-2"></i>
-                                                                Cancel PO</a></li>
+                                                                Cancel Receiving</a></li>
                                                         @endif
                                                     @endif
                                                 </ul>
@@ -292,11 +294,19 @@
                             status: 'cancel'
                         },
                         success: (res) => {
-                            Swal.fire({
-                                title: 'Cancelled',
-                                text: 'Transaction status updated to Cancel.',
-                                icon: 'success'
-                            }).then(() => window.location.reload());
+                            if (res.status) {
+                                Swal.fire({
+                                    title: 'Cancelled',
+                                    text: 'Transaction status updated to Cancel.',
+                                    icon: 'success'
+                                }).then(() => window.location.reload());
+                            } else {
+                                Swal.fire({
+                                    title: 'Failed',
+                                    text: res.message || 'Failed to cancel receiving.',
+                                    icon: 'error'
+                                });
+                            }
                         }
                     });
                 }

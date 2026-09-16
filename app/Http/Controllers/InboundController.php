@@ -479,13 +479,25 @@ class InboundController extends Controller
 
     public function changeStatus(Request $request)
     {
-        Inbound::where('number', $request->post('number'))->update([
-            'status' => $request->post('status')
-        ]);
+        $inbound = Inbound::where('number', $request->post('number'))->first();
+        if (!$inbound) {
+            return response()->json(['status' => false, 'message' => 'Record not found.']);
+        }
 
-        return response()->json([
-            'status' => true
-        ]);
+        $newStatus = $request->post('status');
+        if ($newStatus === 'cancel') {
+            if (!in_array($inbound->status, ['new', 'open'])) {
+                return response()->json(['status' => false, 'message' => 'Only new or open receiving can be cancelled.']);
+            }
+            $hasPutAway = InboundDetail::where('inbound_id', $inbound->id)->where('qty_pa', '>', 0)->exists();
+            if ($hasPutAway) {
+                return response()->json(['status' => false, 'message' => 'Cannot cancel receiving with existing put away items.']);
+            }
+        }
+
+        $inbound->update(['status' => $newStatus]);
+
+        return response()->json(['status' => true]);
     }
 
     public function putAway(Request $request): View
