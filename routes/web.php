@@ -61,6 +61,7 @@ Route::middleware([AuthMiddleware::class])->group(function () {
         Route::get('/', 'index')->name('inbound.inventory.index');
         Route::get('/history', 'history')->name('inbound.inventory.history');
         Route::get('/inventory-history', 'inventoryHistory')->name('inventory.inventoryHistory');
+        Route::get('/duplicate-sn', 'duplicateSn')->name('inventory.duplicateSn');
         Route::get('/cycle-count', 'cycleCount')->name('inventory.cycleCount');
         Route::get('/cycle-count/download-excel', 'cycleCountDownloadExcel')->name('inventory.cycleCount.downloadExcel');
         Route::get('/cycle-count/download-pdf', 'cycleCountDownloadPDF')->name('inventory.cycleCount.downloadPDF');
@@ -81,6 +82,7 @@ Route::middleware([AuthMiddleware::class])->group(function () {
         Route::post('/update-part-description', 'updatePartDescription')->name('inventory.updatePartDescription');
         Route::post('/update-serial-number', 'updateSerialNumber')->name('inventory.updateSerialNumber');
         Route::post('/update-client', 'updateClient')->name('inventory.updateClient');
+        Route::post('/delete', 'destroy')->name('inventory.destroy');
     });
 
     Route::prefix('/asset-lifecycle')->controller(AssetLifecycleController::class)->group(function () {

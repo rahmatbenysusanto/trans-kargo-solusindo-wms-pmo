@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BackToWhDetail;
 use App\Models\Client;
 use App\Models\Inventory;
 use App\Models\InventoryHistory;
@@ -150,6 +151,96 @@ class InventoryController extends Controller
             return response()->json([
                 'status' => false,
                 'message' => 'Failed to update client.',
+            ], 500);
+        }
+    }
+
+    public function duplicateSn(Request $request): View
+    {
+        $serialNumbers = collect($request->query('serialNumbers', []))
+            ->map(fn($s) => trim($s))->filter()->unique()->values()->all();
+
+        $serialNumber = trim((string) $request->query('serialNumber', ''));
+
+        $inventory = Inventory::with('bin.storageArea', 'bin.storageRak', 'bin.storageLantai', 'client')
+            ->when($serialNumbers, function ($query) use ($serialNumbers) {
+                return $query->whereIn('serial_number', $serialNumbers);
+            }, function ($query) use ($serialNumber) {
+                return $serialNumber === ''
+                    ? $query->whereRaw('1 = 0')
+                    : $query->where('serial_number', $serialNumber);
+            })
+            ->orderBy('serial_number')
+            ->orderBy('id')
+            ->get();
+
+        $ids = $inventory->pluck('id');
+
+        $usedIds = OutboundDetail::whereIn('inventory_id', $ids)->pluck('inventory_id')
+            ->merge(BackToWhDetail::whereIn('inventory_id', $ids)->pluck('inventory_id'))
+            ->unique()->flip();
+
+        $snCounts = $inventory->countBy('serial_number');
+
+        $title = 'Duplicate SN';
+        return view('inventory.duplicate-sn.index', compact('title', 'inventory', 'usedIds', 'snCounts', 'serialNumbers'));
+    }
+
+    public function destroy(Request $request)
+    {
+        $request->validate([
+            'id' => 'nullable|integer',
+            'ids' => 'nullable|array',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids = array_unique(array_filter(array_merge(
+            [(int) $request->post('id')],
+            array_map('intval', (array) $request->post('ids', []))
+        )));
+
+        if (empty($ids)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'No inventory selected.',
+            ], 422);
+        }
+
+        $inventories = Inventory::whereIn('id', $ids)->get();
+
+        $blocked = OutboundDetail::whereIn('inventory_id', $ids)->pluck('inventory_id')
+            ->merge(BackToWhDetail::whereIn('inventory_id', $ids)->pluck('inventory_id'))
+            ->unique();
+
+        $deletable = $inventories->whereNotIn('id', $blocked)->pluck('id');
+
+        if ($deletable->isEmpty()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Cannot delete: selected inventory already has outbound / back to warehouse transaction.',
+            ], 422);
+        }
+
+        try {
+            DB::transaction(function () use ($deletable) {
+                InventoryHistory::whereIn('inventory_id', $deletable)->delete();
+                Inventory::whereIn('id', $deletable)->delete();
+            });
+
+            $message = $deletable->count() . ' inventory deleted successfully.';
+            if ($blocked->isNotEmpty()) {
+                $message .= ' ' . $blocked->count() . ' skipped (has transaction).';
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => $message,
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Delete Inventory Error: ' . $e->getMessage());
+            return response()->json([
+                'status' => false,
+                'message' => 'Failed to delete inventory.',
             ], 500);
         }
     }

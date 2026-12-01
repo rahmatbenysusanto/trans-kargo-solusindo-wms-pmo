@@ -278,6 +278,15 @@
                                                     data-bs-toggle="tooltip" title="View History">
                                                     <i class="bx bx-history"></i>
                                                 </a>
+                                                <button type="button"
+                                                        class="btn btn-soft-danger btn-icon btn-sm btn-delete-inventory"
+                                                        data-id="{{ $product->id }}"
+                                                        data-pn="{{ $product->part_number }}"
+                                                        data-sn="{{ $product->serial_number }}"
+                                                        data-bs-toggle="tooltip"
+                                                        title="Delete Duplicate">
+                                                    <i class="bx bx-trash fs-16"></i>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -908,6 +917,68 @@
                 var sn = $('#modal-sn-text').text().replace('SN: ', '').trim();
                 printLabel(pn, sn);
             });
+
+            // ========== Delete Inventory (duplicate SN cleanup) ==========
+            $(document).on('click', '.btn-delete-inventory', function() {
+                var id = $(this).data('id');
+                var pn = $(this).data('pn');
+                var sn = $(this).data('sn');
+                var csrf = '{{ csrf_token() }}';
+
+                Swal.fire({
+                    title: 'Delete this inventory?',
+                    html: 'PN: <b>' + pn + '</b><br>SN: <b>' + sn + '</b><br><br>' +
+                        '<span class="text-danger small">Data will be permanently deleted. Use only for duplicate SN.</span>',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Yes, delete it',
+                    cancelButtonText: 'Cancel'
+                }).then(function(result) {
+                    if (!result.isConfirmed) {
+                        return;
+                    }
+
+                    $.ajax({
+                        url: '{{ route('inventory.destroy') }}',
+                        method: 'POST',
+                        contentType: 'application/json',
+                        processData: false,
+                        headers: {
+                            'X-CSRF-TOKEN': csrf
+                        },
+                        data: JSON.stringify({
+                            id: id
+                        })
+                    }).then(function(res) {
+                        if (res.status) {
+                            Swal.fire({
+                                title: 'Deleted!',
+                                text: res.message,
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(function() {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                title: 'Error',
+                                text: res.message || 'Delete failed',
+                                icon: 'error'
+                            });
+                        }
+                    }).catch(function(err) {
+                        Swal.fire({
+                            title: 'Cannot Delete',
+                            text: err.responseJSON?.message || 'Request failed. Please try again.',
+                            icon: 'error'
+                        });
+                    });
+                });
+            });
+            // ========== End Delete Inventory ==========
         });
     </script>
 @endsection
