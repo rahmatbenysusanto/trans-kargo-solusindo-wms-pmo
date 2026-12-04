@@ -55,8 +55,13 @@ class InventoryController extends Controller
 
         $client = Client::all();
 
+        $ids = $inventory->pluck('id');
+        $usedIds = OutboundDetail::whereIn('inventory_id', $ids)->pluck('inventory_id')
+            ->merge(BackToWhDetail::whereIn('inventory_id', $ids)->pluck('inventory_id'))
+            ->unique()->flip();
+
         $title = 'Inventory List';
-        return view('inventory.inventory-list.index', compact('title', 'inventory', 'client'));
+        return view('inventory.inventory-list.index', compact('title', 'inventory', 'client', 'usedIds'));
     }
 
     public function updatePartDescription(Request $request)
@@ -96,6 +101,17 @@ class InventoryController extends Controller
             'id' => 'required|integer|exists:inventory,id',
             'serial_number' => 'required|string|max:255',
         ]);
+
+        $duplicate = Inventory::where('serial_number', $request->post('serial_number'))
+            ->where('id', '!=', $request->post('id'))
+            ->exists();
+
+        if ($duplicate) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Serial number ' . $request->post('serial_number') . ' is already used by another inventory.',
+            ], 422);
+        }
 
         try {
             $inventory = Inventory::findOrFail($request->post('id'));

@@ -579,6 +579,16 @@ class InboundController extends Controller
                 ]);
 
                 $inboundDetail = InboundDetail::find($product['id']);
+
+                // One serial number may only have one active inventory row
+                if (Inventory::where('serial_number', $inboundDetail->serial_number)->where('qty', '>', 0)->exists()) {
+                    DB::rollBack();
+                    return response()->json([
+                        'status'  => false,
+                        'message' => 'Serial number ' . $inboundDetail->serial_number . ' already exists in inventory.',
+                    ]);
+                }
+
                 $inbound = Inbound::find($inboundDetail->inbound_id);
                 $inventory = Inventory::create([
                     'product_id'        => $inboundDetail->product_id,

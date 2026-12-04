@@ -138,6 +138,9 @@
                     class="card-header bg-light-subtle py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="card-title mb-0">Live Inventory Records</h5>
                     <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-danger btn-sm fw-bold d-none" id="btn-delete-selected">
+                            <i class="bx bx-trash align-middle me-1"></i> Delete Selected (<span id="selected-count">0</span>)
+                        </button>
                         <a href="{{ route('inventory.downloadExcel', request()->all()) }}"
                             class="btn btn-soft-success btn-sm btn-label waves-effect waves-light fw-bold">
                             <i class="bx bxs-file-export label-icon align-middle fs-16 me-2"></i> Export Excel
@@ -153,6 +156,9 @@
                         <table class="table table-hover align-middle table-nowrap mb-0">
                             <thead class="bg-light text-muted">
                                 <tr>
+                                    <th style="width: 40px;">
+                                        <input type="checkbox" class="form-check-input" id="check-all">
+                                    </th>
                                     <th style="width: 50px;">#</th>
                                     <th>Asset Details</th>
                                     <th>Storage Location</th>
@@ -167,6 +173,12 @@
                             <tbody>
                                 @forelse($inventory as $index => $product)
                                     <tr>
+                                        <td>
+                                            <input type="checkbox" class="form-check-input row-check"
+                                                value="{{ $product->id }}"
+                                                data-sn="{{ $product->serial_number }}"
+                                                {{ $usedIds->has($product->id) ? 'disabled' : '' }}>
+                                        </td>
                                         <td class="text-muted">{{ $inventory->firstItem() + $index }}</td>
                                         <td>
                                             <div class="d-flex align-items-center">
@@ -292,7 +304,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="8" class="text-center py-5 text-muted">
+                                        <td colspan="9" class="text-center py-5 text-muted">
                                             <i class="bx bx-box fs-32 opacity-25 d-block mb-2"></i>
                                             No assets found matching the search criteria.
                                         </td>
@@ -919,21 +931,31 @@
             });
 
             // ========== Delete Inventory (duplicate SN cleanup) ==========
-            $(document).on('click', '.btn-delete-inventory', function() {
-                var id = $(this).data('id');
-                var pn = $(this).data('pn');
-                var sn = $(this).data('sn');
-                var csrf = '{{ csrf_token() }}';
+            var csrf = '{{ csrf_token() }}';
 
+            function refreshSelected() {
+                var n = $('.row-check:checked').length;
+                $('#selected-count').text(n);
+                $('#btn-delete-selected').toggleClass('d-none', n === 0);
+            }
+
+            $('#check-all').on('change', function() {
+                $('.row-check').not(':disabled').prop('checked', this.checked);
+                refreshSelected();
+            });
+
+            $(document).on('change', '.row-check', refreshSelected);
+
+            function doDelete(ids, labelHtml) {
                 Swal.fire({
-                    title: 'Delete this inventory?',
-                    html: 'PN: <b>' + pn + '</b><br>SN: <b>' + sn + '</b><br><br>' +
-                        '<span class="text-danger small">Data will be permanently deleted. Use only for duplicate SN.</span>',
+                    title: 'Delete ' + ids.length + ' inventory?',
+                    html: labelHtml +
+                        '<br><span class="text-danger small">Data will be permanently deleted. Rows that already have transactions are skipped.</span>',
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonColor: '#d33',
                     cancelButtonColor: '#6c757d',
-                    confirmButtonText: 'Yes, delete it',
+                    confirmButtonText: 'Yes, delete',
                     cancelButtonText: 'Cancel'
                 }).then(function(result) {
                     if (!result.isConfirmed) {
@@ -949,7 +971,7 @@
                             'X-CSRF-TOKEN': csrf
                         },
                         data: JSON.stringify({
-                            id: id
+                            ids: ids
                         })
                     }).then(function(res) {
                         if (res.status) {
@@ -977,6 +999,20 @@
                         });
                     });
                 });
+            }
+
+            $(document).on('click', '.btn-delete-inventory', function() {
+                doDelete([$(this).data('id')],
+                    'PN: <b>' + $(this).data('pn') + '</b><br>SN: <b>' + $(this).data('sn') + '</b>');
+            });
+
+            $('#btn-delete-selected').on('click', function() {
+                var ids = $('.row-check:checked').map(function() { return $(this).val(); }).get();
+                if (!ids.length) return;
+                var list = $('.row-check:checked').map(function() {
+                    return '<span class="font-monospace">' + $(this).data('sn') + '</span>';
+                }).get().join(', ');
+                doDelete(ids, '<div class="mb-2">' + list + '</div>');
             });
             // ========== End Delete Inventory ==========
         });

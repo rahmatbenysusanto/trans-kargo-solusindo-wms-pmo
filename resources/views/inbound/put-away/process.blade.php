@@ -489,7 +489,7 @@
                             } else {
                                 Swal.fire({
                                     title: 'Error',
-                                    text: 'Process Put Away Product Failed',
+                                    text: res.message || 'Process Put Away Product Failed',
                                     icon: 'error'
                                 });
                             }
