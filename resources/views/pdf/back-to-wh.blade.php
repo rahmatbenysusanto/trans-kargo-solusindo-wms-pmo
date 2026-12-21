@@ -189,10 +189,6 @@
                 <td>
                     <h1 class="report-title">Back To Warehouse Note</h1>
                 </td>
-                <td class="company-info">
-                    TRANS KARGO SOLUSINDO<br>
-                    <span style="font-size: 9px; font-weight: normal;">Warehouse Management System</span>
-                </td>
             </tr>
         </table>
 

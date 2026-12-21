@@ -128,10 +128,6 @@
                 <td>
                     <h1 class="report-title">Inventory Stock Report</h1>
                 </td>
-                <td class="company-info">
-                    TRANS KARGO SOLUSINDO<br>
-                    <span style="font-size: 8px; font-weight: normal;">Warehouse Management System</span>
-                </td>
             </tr>
         </table>
 
