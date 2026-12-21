@@ -6,6 +6,10 @@
     <title>Delivery Note</title>
 
     <style>
+        @page {
+            margin-top: 5cm; /* blank space for user's kop surat */
+        }
+
         body {
             font-family: 'Helvetica', 'Arial', sans-serif;
             font-size: 10px;
